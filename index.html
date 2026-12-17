@@ -60,7 +60,7 @@ nav button b{display:block;font-size:22px;font-weight:400}nav .on{color:var(--b)
 </style></head><body>
 <div id="app"></div><div id="det"></div><div id="rep"></div>
 <button class="fab" onclick="expSh()" aria-label="Ajouter une dépense">+</button>
-<nav><button data-t="h" onclick="go('h')"><b>🏠</b>Accueil</button><button data-t="c" onclick="go('c')"><b>🗂️</b>Rubriques</button><button data-t="s" onclick="go('s')"><b>🐷</b>Économie</button><button data-t="o" onclick="go('o')"><b>📊</b>Aperçu</button><button data-t="p" onclick="go('p')"><b>⚙️</b>Réglages</button></nav>
+<nav><button data-t="h" onclick="go('h')"><b>🏠</b>Accueil</button><button data-t="c" onclick="go('c')"><b>🗂️</b>Rubriques</button><button data-t="s" onclick="go('s')"><b>🐷</b>Épargne</button><button data-t="o" onclick="go('o')"><b>📊</b>Aperçu</button><button data-t="p" onclick="go('p')"><b>⚙️</b>Réglages</button></nav>
 <div id="sh" onclick="closeSh()"></div><div id="toast"></div>
 <script>
 "use strict";
@@ -96,12 +96,13 @@ function valid(d){try{return !!d&&Array.isArray(d.cats)&&Array.isArray(d.exp)&&A
 /* bud = budgets par mois : {'2026-12':{idRubrique:montant}} (chaque mois démarre à 0) */
 function norm(d){const bud={},cur=mk(today());
  if(d.bud&&typeof d.bud==='object')for(const m in d.bud){const o=d.bud[m];if(/^\d{4}-\d{2}$/.test(m)&&o&&typeof o==='object'){bud[m]={};for(const id in o)if(isN(o[id])&&d.cats.some(c=>c.id===id))bud[m][id]=o[id]}}
- d.cats.forEach(c=>{if(!d.bud&&c.b>0)(bud[cur]=bud[cur]||{})[c.id]=c.b;delete c.b});
+ d.cats.forEach(c=>{delete c.b});
  d.exp.forEach(e=>e.n=String(e.n||''));d.sav.forEach(x=>{x.n=String(x.n||'');x.c=x.c||null});return{cats:d.cats,exp:d.exp,sav:d.sav,bud}}
 function defaults(){const c=(n,i)=>({id:uid(),n,i});return{cats:[c('Connexion Internet','🌐'),c('Nourriture','🍽️'),c('Transport','🚌'),c('Loyer','🏠'),c('Santé','💊'),c('Loisirs','🎮'),c('Divers','📦')],exp:[],sav:[],bud:{}}}
 function load(){try{const r=localStorage.getItem(K);if(r){const d=JSON.parse(r);if(valid(d))return norm(d)}}catch(e){mem=true}return null}
 function save(){try{localStorage.setItem(K,JSON.stringify(S));return true}catch(e){mem=true;toast('⚠️ Enregistrement impossible sur ce navigateur');return false}}
 let S=load()||defaults();
+try{if(!localStorage.getItem('cfatrack_fix2')){if(!S.exp.length&&!S.sav.length)S.bud={};localStorage.setItem('cfatrack_fix2','1');save()}}catch(e){}
 let T='h',D=null,M=mk(today()),sel='';
 const cat=id=>S.cats.find(c=>c.id===id);
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
@@ -129,7 +130,7 @@ function savRow(x){const c=x.c&&cat(x.c);
 
 /* ===== Vues ===== */
 function vHome(){const k=calc(M);
- let h=mnav()+`<div class="card hero"><small>Restant ce mois</small><div class="big">${money(k.tr)}</div><div class="g3"><div><small>Budget</small><b>${money(k.tb)}</b></div><div><small>Dépensé</small><b>${money(k.ts)}</b></div><div><small>Économie</small><b>${money(svTot())}</b></div></div></div>`;
+ let h=mnav()+`<div class="card hero"><small>Restant ce mois</small><div class="big">${money(k.tr)}</div><div class="g3"><div><small>Budget</small><b>${money(k.tb)}</b></div><div><small>Dépensé</small><b>${money(k.ts)}</b></div><div><small>Épargne</small><b>${money(svTot())}</b></div></div></div>`;
  if(k.tb===0&&k.ts===0)h+=`<div class="card"><b>👋 Bienvenue !</b><p class="mu">Tous les montants sont à 0 FCFA. Ouvrez une rubrique et touchez « Définir le budget » pour fixer son budget de ${mlab(M)}. Chaque mois a son propre budget.</p></div>`;
  k.rows.filter(r=>r.rest<0).forEach(r=>h+=`<div class="al">⚠️ ${esc(r.c.n)} : budget dépassé de ${money(-r.rest)}</div>`);
  h+=`<h3>Rubriques</h3><div class="card">${k.rows.map(catRow).join('')||'<p class="mu">Aucune rubrique. Ajoutez-en une dans l\'onglet Rubriques.</p>'}</div>`;
@@ -142,12 +143,12 @@ function vDet(){const c=cat(D);if(!c){D=null;return''}
  const ex=S.exp.filter(e=>e.c===D&&mk(e.d)===M).sort(cmp),tp=S.sav.filter(x=>x.t==='out'&&x.c===D&&mk(x.d)===M);
  return`<div id="dw"><div class="top"><button class="bk" onclick="D=null;render()">‹ Retour</button><b>${esc(c.i)} ${esc(c.n)}</b><button class="bk" onclick="catSh('${c.id}')">✏️</button></div>${mnav()}
  ${r.rest<0?`<div class="al">⚠️ Budget dépassé de ${money(-r.rest)}</div>`:''}
- <div class="card"><div class="g3"><div><small>Départ</small><b>${money(r.bud)}</b></div><div><small>Dépensé</small><b>${money(r.sp)}</b></div><div><small>Reste</small><b class="t-${s}">${money(r.rest)}</b></div></div>${r.tp?`<small>dont ${money(r.tp)} pris sur l'économie</small>`:''}</div>
+ <div class="card"><div class="g3"><div><small>Départ</small><b>${money(r.bud)}</b></div><div><small>Dépensé</small><b>${money(r.sp)}</b></div><div><small>Reste</small><b class="t-${s}">${money(r.rest)}</b></div></div>${r.tp?`<small>dont ${money(r.tp)} pris sur l'épargne</small>`:''}</div>
  <div class="two"><button class="btn" onclick="catSh('${c.id}')">💰 Définir le budget</button><button class="btn or" onclick="expSh('','${c.id}')">＋ Dépense</button></div>
  <h3>Historique</h3><div class="card">${ex.map(e=>expRow(e,0)).join('')||'<p class="mu">Aucune dépense ce mois-ci.</p>'}</div>
- ${tp.length?`<h3>Compléments de l'économie</h3><div class="card">${tp.map(savRow).join('')}</div>`:''}</div>`}
+ ${tp.length?`<h3>Compléments de l'épargne</h3><div class="card">${tp.map(savRow).join('')}</div>`:''}</div>`}
 function vSav(){
- return`<div class="card hero"><small>Total économisé</small><div class="big">${money(svTot())}</div></div><div class="two"><button class="btn" onclick="savSh('in')">＋ Mettre de côté</button><button class="btn or" onclick="savSh('out')">Prélever</button></div><h3>Historique</h3><div class="card">${S.sav.slice().sort(cmp).reverse().map(savRow).join('')||'<p class="mu">Aucun mouvement.</p>'}</div>`}
+ return`<div class="card hero"><small>Total épargné</small><div class="big">${money(svTot())}</div></div><div class="two"><button class="btn" onclick="savSh('in')">＋ Mettre de côté</button><button class="btn or" onclick="savSh('out')">Prélever</button></div><h3>Historique</h3><div class="card">${S.sav.slice().sort(cmp).reverse().map(savRow).join('')||'<p class="mu">Aucun mouvement.</p>'}</div>`}
 function donut(rows,ts){let o=0,s='';const C=2*Math.PI*40;
  rows.forEach((r,i)=>{const l=r.sp/ts*C;s+=`<circle r="40" cx="60" cy="60" fill="none" stroke="${PAL[i%8]}" stroke-width="22" stroke-dasharray="${l} ${C-l}" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"/>`;o+=l});
  return`<svg viewBox="0 0 120 120" width="170" style="display:block;margin:auto">${s}</svg>`+rows.map((r,i)=>`<div class="leg"><i style="background:${PAL[i%8]}"></i>${esc(r.c.i)} ${esc(r.c.n)} <b style="margin-left:auto">${money(r.sp)} (${Math.round(r.sp/ts*100)} %)</b></div>`).join('')}
@@ -160,7 +161,7 @@ function vOv(){const k=calc(M),diff=k.tb-k.ts;
  let bars='';for(let i=1;i<=nd;i++){const d=M+'-'+pad(i);bars+=`<i style="height:${Math.round((by[d]||0)/mx*100)}%;${by[d]?'':'opacity:.2'}"></i>`}
  return mnav()+`<div class="card"><b>Bilan du mois</b><p class="${diff>=0?'t-g':'t-r'}"><b>${k.tb===0&&k.ts===0?'Aucun budget défini ce mois-ci':diff>=0?'✅ Vous avez dépensé '+money(diff)+' de moins que prévu':'⚠️ Vous avez dépensé '+money(-diff)+' de plus que prévu'}</b></p>
  <div class="g3"><div><small>Budget</small><b>${money(k.tb)}</b></div><div><small>Dépensé</small><b>${money(k.ts)}</b></div><div><small>Restant</small><b class="${k.tr<0?'t-r':'t-g'}">${money(k.tr)}</b></div></div>
- <p><small>Non dépensé (économisé sur le budget) : <b>${money(Math.max(0,k.tr))}</b><br>Mis de côté ce mois-ci : <b>${money(mSav)}</b> · Économie totale : <b>${money(svTot())}</b></small></p>
+ <p><small>Non dépensé (économisé sur le budget) : <b>${money(Math.max(0,k.tr))}</b><br>Mis de côté ce mois-ci : <b>${money(mSav)}</b> · Épargne totale : <b>${money(svTot())}</b></small></p>
  ${top?`<p>🔥 Rubrique la plus consommée : <b>${esc(top.c.i)} ${esc(top.c.n)}</b> (${money(top.sp)})</p>`:''}</div>
  <h3>Dépenses par rubrique</h3><div class="card">${sp.length?donut(sp,k.ts):'<p class="mu">Pas encore de dépenses.</p>'}</div>
  <h3>Dépenses dans le temps</h3><div class="card"><div class="days">${bars}</div><div style="display:flex;justify-content:space-between"><small>1</small><small>${nd}</small></div></div>
@@ -208,15 +209,15 @@ function catSave(id){const n=$('#cn').value.trim().slice(0,30),bv=$('#cb').value
 function catDel(id){const c=cat(id),k=S.exp.filter(e=>e.c===id).length;
  if(!confirm(`Supprimer « ${c.n} » ${k?'et ses '+k+' dépense(s) ':''}? Cette action est définitive.`))return;
  S.cats=S.cats.filter(x=>x.id!==id);for(const m in S.bud)delete S.bud[m][id];S.exp=S.exp.filter(e=>e.c!==id);S.sav.forEach(x=>{if(x.c===id)x.c=null});if(D===id)D=null;done('Rubrique supprimée')}
-/* Économie */
+/* Épargne */
 function savSh(t){
- sh(`<h3>${t==='in'?'Mettre de côté':'Prélever sur l\'économie'}</h3><small>Disponible : ${money(svTot())}</small><br><label>Montant (FCFA)</label><input id="sa" inputmode="numeric" placeholder="20 000"><label>Date</label><input id="sd" type="date" value="${today()}">${t==='out'?`<label>Destination</label><select id="sc"><option value="">Retrait libre (hors rubrique)</option>${S.cats.map(c=>`<option value="${c.id}">Compléter : ${esc(c.i)} ${esc(c.n)}</option>`).join('')}</select>`:''}<label>Note (facultatif)</label><input id="sn" maxlength="80"><p id="er" class="t-r"></p><button class="btn" onclick="savSave('${t}')">Enregistrer</button>`)}
+ sh(`<h3>${t==='in'?'Mettre de côté':'Prélever sur l\'épargne'}</h3><small>Disponible : ${money(svTot())}</small><br><label>Montant (FCFA)</label><input id="sa" inputmode="numeric" placeholder="20 000"><label>Date</label><input id="sd" type="date" value="${today()}">${t==='out'?`<label>Destination</label><select id="sc"><option value="">Retrait libre (hors rubrique)</option>${S.cats.map(c=>`<option value="${c.id}">Compléter : ${esc(c.i)} ${esc(c.n)}</option>`).join('')}</select>`:''}<label>Note (facultatif)</label><input id="sn" maxlength="80"><p id="er" class="t-r"></p><button class="btn" onclick="savSave('${t}')">Enregistrer</button>`)}
 function savSave(t){const a=amt($('#sa').value),d=$('#sd').value,n=$('#sn').value.trim(),c=t==='out'?($('#sc').value||null):null;
  if(a===null)return err('Montant invalide : entrez un nombre entier supérieur à 0.');if(!isD(d))return err('Date invalide.');
- if(t==='out'&&a>svTot())return err('Économie insuffisante : il y a '+money(svTot())+'.');
+ if(t==='out'&&a>svTot())return err('Épargne insuffisante : il y a '+money(svTot())+'.');
  S.sav.push({id:uid(),t,a,d,n,c});done(t==='in'?'Argent mis de côté 🐷':'Prélèvement enregistré ✅')}
 function savDel(id){const x=S.sav.find(s=>s.id===id);if(!x)return;
- if(x.t==='in'&&svTot()-x.a<0)return toast("Impossible : l'économie deviendrait négative");
+ if(x.t==='in'&&svTot()-x.a<0)return toast("Impossible : l'épargne deviendrait négative");
  if(!confirm('Supprimer ce mouvement ('+(x.t==='in'?'+':'−')+money(x.a)+') ?'))return;S.sav=S.sav.filter(s=>s.id!==id);done('Mouvement supprimé')}
 /* Sauvegarde / restauration */
 function copyB(){const t='CFATRACK1:'+JSON.stringify(S);
@@ -237,7 +238,7 @@ function report(){const k=calc(M),ex=S.exp.filter(e=>mk(e.d)===M).sort(cmp);
  $('#rep').innerHTML=`<h1 style="color:#1d4ed8;margin:0">Cap Budget</h1><h2 style="margin:2px 0 8px">Rapport de ${mlab(M)}</h2>
  <table>${tr(['Rubrique','Budget','Dépensé','Restant','Situation'],1)}${k.rows.map(r=>tr([esc(r.c.n),money(r.bud),money(r.sp),`<b style="color:${col(r.rest)}">${money(r.rest)}</b>`,`<span style="color:${col(r.rest)}">${r.rest<0?'Trop consommé (+'+money(-r.rest)+')':r.rest===0?'Budget épuisé':'Économisé '+money(r.rest)}</span>`])).join('')}${tr(['TOTAL',money(k.tb),money(k.ts),`<b style="color:${col(k.tr)}">${money(k.tr)}</b>`,k.tr<0?'Dépassement global':'Économisé '+money(k.tr)],1)}</table>
  <b>Dépenses du mois</b><table>${tr(['Date','Rubrique','Note','Montant'],1)}${ex.map(e=>tr([dfr(e.d),esc((cat(e.c)||{n:'?'}).n),esc(e.n),'−'+money(e.a)])).join('')||tr(['Aucune','','',''])}</table>
- <b>Économie</b> : total ${money(svTot())}<table>${tr(['Date','Mouvement','Montant'],1)}${sv.map(x=>tr([dfr(x.d),x.t==='in'?'Mis de côté':'Prélevé'+(x.c&&cat(x.c)?' → '+esc(cat(x.c).n):''),(x.t==='in'?'+':'−')+money(x.a)])).join('')||tr(['Aucun mouvement ce mois-ci','',''])}</table>
+ <b>Épargne</b> : total ${money(svTot())}<table>${tr(['Date','Mouvement','Montant'],1)}${sv.map(x=>tr([dfr(x.d),x.t==='in'?'Mis de côté':'Prélevé'+(x.c&&cat(x.c)?' → '+esc(cat(x.c).n):''),(x.t==='in'?'+':'−')+money(x.a)])).join('')||tr(['Aucun mouvement ce mois-ci','',''])}</table>
  <small>Généré le ${dfr(today())} par Cap Budget</small>`;
  setTimeout(()=>window.print(),200)}
 
